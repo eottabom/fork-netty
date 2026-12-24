@@ -64,6 +64,7 @@ public final class DnsNameResolverBuilder {
     private boolean completeOncePreferredResolved;
     private boolean recursionDesired = true;
     private int maxQueriesPerResolve = -1;
+    private int queryAttempts = 1;
     private boolean traceEnabled;
     private int maxPayloadSize = 4096;
     private boolean optResourceEnabled = true;
@@ -473,6 +474,28 @@ public final class DnsNameResolverBuilder {
     }
 
     /**
+     * Sets how many times the list of name servers is tried for a DNS query that timed out or was answered with
+     * {@code SERVFAIL}. The default is {@code 1}, which means each name server is queried at most once.
+     * <p>
+     * The next attempt starts without a delay once all name servers were tried, and only if the last of them timed out
+     * or answered with {@code SERVFAIL}. During an additional attempt any other failure ends the query. No additional
+     * attempt is started once there is a result for another record type. This requires a
+     * {@link DnsServerAddressStream} that repeats its elements.
+     * <p>
+     * Additional attempts count towards {@link #maxQueriesPerResolve(int)}, which is shared by all record types but
+     * applies separately to each search domain and to resolving the address of a name server. It defaults to the
+     * {@code attempts} option of {@code /etc/resolv.conf} if present, and must be large enough for the additional
+     * attempts to have an effect.
+     *
+     * @param queryAttempts the number of attempts, must be positive
+     * @return {@code this}
+     */
+    public DnsNameResolverBuilder queryAttempts(int queryAttempts) {
+        this.queryAttempts = ObjectUtil.checkPositive(queryAttempts, "queryAttempts");
+        return this;
+    }
+
+    /**
      * Sets if this resolver should generate the detailed trace information in an exception message so that
      * it is easier to understand the cause of resolution failure.
      *
@@ -736,6 +759,7 @@ public final class DnsNameResolverBuilder {
                 resolvedAddressTypes,
                 recursionDesired,
                 maxQueriesPerResolve,
+                queryAttempts,
                 traceEnabled,
                 maxPayloadSize,
                 optResourceEnabled,
@@ -797,6 +821,7 @@ public final class DnsNameResolverBuilder {
         copiedBuilder.resolvedAddressTypes(resolvedAddressTypes);
         copiedBuilder.recursionDesired(recursionDesired);
         copiedBuilder.maxQueriesPerResolve(maxQueriesPerResolve);
+        copiedBuilder.queryAttempts(queryAttempts);
         copiedBuilder.traceEnabled(traceEnabled);
         copiedBuilder.maxPayloadSize(maxPayloadSize);
         copiedBuilder.optResourceEnabled(optResourceEnabled);

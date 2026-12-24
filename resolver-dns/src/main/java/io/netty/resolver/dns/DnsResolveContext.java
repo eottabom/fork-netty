@@ -446,7 +446,7 @@ abstract class DnsResolveContext<T> {
                        final boolean flush,
                        final Promise<List<T>> promise,
                        final Throwable cause) {
-        if (completeEarly || nameServerAddrStreamIndex >= nameServerAddrStream.size() ||
+        if (completeEarly || nameServerAddrStreamIndex >= maxQueries(nameServerAddrStream, cause) ||
                 allowedQueries == 0 || originalPromise.isCancelled() || promise.isCancelled()) {
             tryToFinishResolve(nameServerAddrStream, zone, nameServerAddrStreamIndex, question,
                                queryLifecycleObserver, promise, cause);
@@ -538,6 +538,20 @@ abstract class DnsResolveContext<T> {
                 }
             }
         });
+    }
+
+    /**
+     * Returns how many queries may be sent to the given name servers. Only a timeout or a {@code SERVFAIL} can be
+     * transient, so everything else gives up once each name server was queried. The same is true if we already have a
+     * result, as we should not delay it to retry the query for another record type.
+     */
+    private int maxQueries(DnsServerAddressStream nameServerAddrStream, Throwable cause) {
+        final int size = nameServerAddrStream.size();
+        if (finalResult == null &&
+                (cause instanceof DnsNameResolverTimeoutException || cause == SERVFAIL_QUERY_FAILED_EXCEPTION)) {
+            return (int) min(Integer.MAX_VALUE, (long) size * parent.queryAttempts());
+        }
+        return size;
     }
 
     private void queryUnresolvedNameServer(final InetSocketAddress nameServerAddr,
